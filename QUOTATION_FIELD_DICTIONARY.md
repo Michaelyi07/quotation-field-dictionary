@@ -15,7 +15,7 @@ program from the price rule table: 由规则表计算，不可手改 (Calculated
 | space_unit_count | INT | - | Y | internal | none | positive integer | > 0 | quotation input | on_create |
 | lease_term_months | INT | - | Y | internal | none | positive integer | > 0 | quotation input | on_create |
 | standard_unit_price_cents | BIGINT | - | Y | financial | mask_in_logs | rule-table output | >= 0; Calculated by the rule table; do not modify manually. 由规则表计算，不可手改 | price rule table (stub) | rule_derived |
-| discount_rate | DECIMAL(5,4) | - | Y | financial | none | rule-table output | 0 <= rate <= 1; derived from rule table, not manually entered | price rule table (stub) | rule_derived |
+| discount_rate | DECIMAL(5,4) | - | Y | financial | none | rule-table output | 0 <= rate <= 1; Calculated by the rule table; do not modify manually. 由规则表计算，不可手改 | price rule table (stub) | rule_derived |
 | discounted_amount_cents | BIGINT | - | Y | financial | mask_in_logs | rule-table output | >= 0; Calculated by the rule table; do not modify manually. 由规则表计算，不可手改 | price rule table (stub) | rule_derived |
 | total_amount_cents | BIGINT | - | Y | financial | mask_in_logs | rule-table output | >= 0; Calculated by the rule table; do not modify manually. 由规则表计算，不可手改 | price rule table (stub) | rule_derived |
 | payment_method | VARCHAR | 16 | Y | internal | none | 月付\|季付\|年付 | value in enum | quotation input | on_create |
@@ -72,16 +72,21 @@ and below:
 
 ## Amount fields (exact annotation)
 
-The amount-type fields are exactly: standard_unit_price_cents, discounted_amount_cents, total_amount_cents.
+The amount-type fields are exactly: standard_unit_price_cents, discount_rate, discounted_amount_cents, total_amount_cents.
 Each of them carries, in its validation cell, the verbatim annotation:
 `Calculated by the rule table; do not modify manually.` / `由规则表计算，不可手改`.
 
 Derivation (formula only; no actual price value appears in this document):
 
-- discounted_amount_cents = ROUND(standard_unit_price_cents * lease_term_months * (1 - discount_rate))
-- total_amount_cents = discounted_amount_cents * space_unit_count
-- standard_unit_price_cents, discount_rate and the authority flag come from an active
-  `price_rule_version` lookup in the price rule table.
+- standard_unit_price_cents is the unit price for one space unit or workstation
+  for one month. The discount scope is per unit per month and applies to the
+  whole quotation.
+- discounted_amount_cents = ROUND(standard_unit_price_cents * (1 - discount_rate)
+  * space_unit_count * lease_term_months)
+- total_amount_cents = discounted_amount_cents * space_unit_count is the cents
+  total for all units over the full term.
+- standard_unit_price_cents, discount_rate and the authority flag come from an
+  active `price_rule_version` lookup in the price rule table.
 
 ## Approval status values
 

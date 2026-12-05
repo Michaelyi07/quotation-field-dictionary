@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parent
 
 EN_PHRASE = "Calculated by the rule table; do not modify manually."
 ZH_PHRASE = "由规则表计算，不可手改"
-AMOUNT_FIELDS = {"standard_unit_price_cents", "discounted_amount_cents", "total_amount_cents"}
+AMOUNT_FIELDS = {"standard_unit_price_cents", "discount_rate", "discounted_amount_cents", "total_amount_cents"}
+CENTS_FIELDS = {"standard_unit_price_cents", "discounted_amount_cents", "total_amount_cents"}
 EXPECTED_EXAMPLES = ["QT-20261122-0001", "QT-20261122-0002", "QT-20261123-0001"]
 EXPECTED_STATUS = {"no_approval_needed", "pending", "approved", "rejected"}
 
@@ -105,9 +106,10 @@ def main():
     vi = header.index("validation")
     di = header.index("data_type")
     amount_rows = [r for r in dict_rows[1:] if len(r) > max(fi, vi, di) and r[fi] in AMOUNT_FIELDS]
-    check("AC2-3 amount fields in xlsx", {r[fi] for r in amount_rows} == AMOUNT_FIELDS,
+    check("AC2-4 amount fields in xlsx", {r[fi] for r in amount_rows} == AMOUNT_FIELDS,
           f"found={sorted(r[fi] for r in amount_rows)}")
-    check("AC2-all amount fields BIGINT", all(r[di] == "BIGINT" for r in amount_rows))
+    cents_rows = [r for r in amount_rows if r[fi] in CENTS_FIELDS]
+    check("AC2-all cents fields BIGINT", len(cents_rows) == 3 and all(r[di] == "BIGINT" for r in cents_rows))
     check("AC2-en phrase on every amount field (xlsx)",
           all(EN_PHRASE in r[vi] for r in amount_rows))
     check("AC2-zh phrase on every amount field (xlsx)",

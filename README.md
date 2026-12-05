@@ -39,14 +39,15 @@ python verify_delivery.py
 
 ## Amount rule
 
-All monetary fields (`standard_unit_price_cents`, `discounted_amount_cents`,
-`total_amount_cents`) are BIGINT integers in cents. Every one of them is
+All amount-type fields (`standard_unit_price_cents`, `discount_rate`,
+`discounted_amount_cents`, `total_amount_cents`) are rule-table outputs and are
 annotated verbatim, in both languages, in the `validation` column:
 
 `Calculated by the rule table; do not modify manually.` / `由规则表计算，不可手改`
 
-No actual price value appears anywhere in this deliverable. Derivations are
-shown as formulas only.
+The three monetary fields are BIGINT integers in cents; `discount_rate` is
+DECIMAL(5,4) in the range 0 to 1. No actual price value appears anywhere in this
+deliverable. Derivations are shown as formulas only.
 
 ## Integration points (stubs)
 

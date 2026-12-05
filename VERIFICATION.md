@@ -29,8 +29,8 @@ python=3.13.14 platform=win32
 [PASS] AC1-xlsx examples == md examples :: xlsx=['QT-20261122-0001', 'QT-20261122-0002', 'QT-20261123-0001']
 
 == AC2 amount annotation ==
-[PASS] AC2-3 amount fields in xlsx :: found=['discounted_amount_cents', 'standard_unit_price_cents', 'total_amount_cents']
-[PASS] AC2-all amount fields BIGINT
+[PASS] AC2-4 amount fields in xlsx :: found=['discount_rate', 'discounted_amount_cents', 'standard_unit_price_cents', 'total_amount_cents']
+[PASS] AC2-all cents fields BIGINT
 [PASS] AC2-en phrase on every amount field (xlsx)
 [PASS] AC2-zh phrase on every amount field (xlsx)
 [PASS] AC2-en phrase in dictionary md

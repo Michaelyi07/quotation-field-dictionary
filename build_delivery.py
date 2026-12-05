@@ -47,7 +47,7 @@ FIELDS = [
     ("standard_unit_price_cents", "标准单价（分）", "BIGINT", "-", "Y", "financial", "mask_in_logs",
      "rule-table output", f">= 0; {AMOUNT_CELL}", "price rule table (stub)", "rule_derived"),
     ("discount_rate", "折扣率", "DECIMAL(5,4)", "-", "Y", "financial", "none",
-     "rule-table output", "0 <= rate <= 1; derived from rule table, not manually entered",
+     "rule-table output", f"0 <= rate <= 1; {AMOUNT_CELL}",
      "price rule table (stub)", "rule_derived"),
     ("discounted_amount_cents", "折后金额（分）", "BIGINT", "-", "Y", "financial", "mask_in_logs",
      "rule-table output", f">= 0; {AMOUNT_CELL}", "price rule table (stub)", "rule_derived"),
@@ -101,7 +101,7 @@ def field_row(f):
     return (f[0],) + f[2:]
 
 
-AMOUNT_FIELDS = ["standard_unit_price_cents", "discounted_amount_cents", "total_amount_cents"]
+AMOUNT_FIELDS = ["standard_unit_price_cents", "discount_rate", "discounted_amount_cents", "total_amount_cents"]
 
 APPROVAL_HEADER = ["code", "name_zh", "name_en", "trigger_condition", "next_states"]
 APPROVAL = [
@@ -169,10 +169,15 @@ Each of them carries, in its validation cell, the verbatim annotation:
 
 Derivation (formula only; no actual price value appears in this document):
 
-- discounted_amount_cents = ROUND(standard_unit_price_cents * lease_term_months * (1 - discount_rate))
-- total_amount_cents = discounted_amount_cents * space_unit_count
-- standard_unit_price_cents, discount_rate and the authority flag come from an active
-  `price_rule_version` lookup in the price rule table.
+- standard_unit_price_cents is the unit price for one space unit or workstation
+  for one month. The discount scope is per unit per month and applies to the
+  whole quotation.
+- discounted_amount_cents = ROUND(standard_unit_price_cents * (1 - discount_rate)
+  * space_unit_count * lease_term_months)
+- total_amount_cents = discounted_amount_cents * space_unit_count is the cents
+  total for all units over the full term.
+- standard_unit_price_cents, discount_rate and the authority flag come from an
+  active `price_rule_version` lookup in the price rule table.
 
 ## Approval status values
 
