@@ -45,6 +45,8 @@ python=3.13.14 platform=win32
 [PASS] AC3-approver guard present
 
 == Cross-format & safety ==
+[PASS] 10 attributes/row committed :: columns=10
+[PASS] ZH label lookup present :: zh_rows=26
 [PASS] field count md == xlsx :: md=26 xlsx=26
 [PASS] field set md == xlsx :: md_only=set() xlsx_only=set()
 [PASS] inherited 7 columns present
@@ -53,7 +55,7 @@ python=3.13.14 platform=win32
 [PASS] fictional samples use stub ids
 [PASS] no client name in deliverables
 
-ALL CHECKS PASSED (25/25)
+ALL CHECKS PASSED (27/27)
 ```
 
 Exit code: 0.

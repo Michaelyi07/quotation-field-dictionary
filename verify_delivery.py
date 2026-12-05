@@ -134,10 +134,15 @@ def main():
 
     # --- cross-format consistency & confidentiality ---
     print("\n== Cross-format & safety ==")
-    inventory = dict_md.split("## Field inventory", 1)[1].split("## Amount fields", 1)[0]
+    check("10 attributes/row committed", len(header) == 10 and len(dict_rows[0]) == 10,
+          f"columns={len(dict_rows[0])}")
+    inventory = dict_md.split("## Field inventory", 1)[1].split("## Chinese field-name lookup", 1)[0]
     md_fields = [f for f in re.findall(r"^\| ([a-z][a-z0-9_]+) \|", inventory, re.M)
                  if f != "field_name"]
     xlsx_fields = [r[fi] for r in dict_rows[1:] if r and r[fi]]
+    zh_sheet = xlsx_rows("QUOTATION_FIELD_DICTIONARY.xlsx", 1)
+    check("ZH label lookup present", len(zh_sheet) == len(xlsx_fields) + 1,
+          f"zh_rows={len(zh_sheet) - 1}")
     check("field count md == xlsx", len(md_fields) == len(xlsx_fields) == 26,
           f"md={len(md_fields)} xlsx={len(xlsx_fields)}")
     check("field set md == xlsx", set(md_fields) == set(xlsx_fields),

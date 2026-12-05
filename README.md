@@ -8,8 +8,8 @@ each shipped in Markdown and XLSX.
 
 | File | Purpose |
 |---|---|
-| `QUOTATION_FIELD_DICTIONARY.md` | Field dictionary, 26 rows, 11 attributes per row |
-| `QUOTATION_FIELD_DICTIONARY.xlsx` | Same dictionary as a spreadsheet |
+| `QUOTATION_FIELD_DICTIONARY.md` | Field dictionary, 26 rows, 10 attributes per row; Chinese labels in a separate lookup table |
+| `QUOTATION_FIELD_DICTIONARY.xlsx` | Same dictionary as a spreadsheet (sheet 2: Chinese field-name lookup) |
 | `NUMBERING_RULE.md` | Numbering pattern, regex, 3 fictional examples |
 | `NUMBERING_RULE.xlsx` | Numbering rule + approval-status sheets |
 | `APPROVAL_STATUS.md` | 4 approval statuses with trigger conditions |
@@ -27,7 +27,7 @@ Verification needs Python 3.11+ and no third-party packages (XLSX is read via
 python verify_delivery.py
 ```
 
-Exit code 0 and `ALL CHECKS PASSED (25/25)` mean all acceptance criteria hold.
+Exit code 0 and `ALL CHECKS PASSED (27/27)` mean all acceptance criteria hold.
 
 To regenerate the XLSX files (only needed when changing the source data):
 

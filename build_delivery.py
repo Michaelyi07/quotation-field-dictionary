@@ -62,7 +62,7 @@ FIELDS = [
     ("approval_status", "审批状态", "VARCHAR", "24", "Y", "internal", "none",
      "无需审批|待审批|已通过|已驳回", "must follow the 4-state transition table", "workflow service (stub)", "on_transition"),
     ("approver_id", "审批人", "UUID", "36", "N", "internal", "none",
-     "FK -> approver (stub)", "required when approval_status in 待审批|已通过|已驳回; NULL for 无需审批",
+     "FK -> approver (stub)", "required when approval_status is pending/rejected, or approved via the approver path (from pending); NULL by design for no_approval_needed and for approved auto-finalized from no_approval_needed",
      "workflow service (stub)", "on_transition"),
     ("valid_from", "有效期起", "DATE", "-", "Y", "internal", "none",
      "calendar date", ">= generated_at date", "quotation input", "on_create"),
@@ -88,21 +88,31 @@ FIELDS = [
      "NULL = active", "soft delete; NULL means not deleted", "platform", "on_delete"),
 ]
 
-FIELDS_HEADER = ["field_name", "label_zh", "data_type", "length", "required",
+# Committed 10 attributes/row. Chinese label_zh is a separate lookup table,
+# not an eleventh dictionary attribute (fix from independent review).
+FIELDS_HEADER = ["field_name", "data_type", "length", "required",
                  "sensitivity", "mask_rule", "enum_or_dict", "validation",
                  "source_system", "update_freq"]
+LABEL_HEADER = ["field_name", "label_zh"]
+
+
+def field_row(f):
+    """Drop label_zh (index 1) from the internal 11-tuple -> committed 10 columns."""
+    return (f[0],) + f[2:]
+
+
 AMOUNT_FIELDS = ["standard_unit_price_cents", "discounted_amount_cents", "total_amount_cents"]
 
 APPROVAL_HEADER = ["code", "name_zh", "name_en", "trigger_condition", "next_states"]
 APPROVAL = [
     ("no_approval_needed", "无需审批", "No approval required",
-     "exceeds_discount_auth = false AND the price rule table returns an auto-approve hit for price_rule_version",
-     "approved (auto-finalized at generation); pending (if resubmitted with a changed discount or rule version)"),
+     "exceeds_discount_auth = false (within the discount authority granted by price_rule_version)",
+     "approved (auto-finalized at generation, approver_id stays NULL); pending (if resubmitted with a changed discount or rule version)"),
     ("pending", "待审批", "Pending approval",
      "exceeds_discount_auth = true AND the quotation is submitted for approval",
      "approved; rejected"),
     ("approved", "已通过", "Approved",
-     "approver_id is not NULL AND the approver acts with approve on a quotation in pending",
+     "either (a) approver_id is not NULL and the approver approves a quotation in pending, or (b) auto-finalized from no_approval_needed where approver_id stays NULL by design",
      "terminal state until valid_until expires"),
     ("rejected", "已驳回", "Rejected",
      "approver_id is not NULL AND the approver acts with reject on a quotation in pending",
@@ -139,9 +149,17 @@ All fields below describe the `quotation` object. Monetary amounts are stored as
 integers in cents in BIGINT columns. Every amount-type field is calculated by the
 program from the price rule table: {AMOUNT_NOTE}
 
-## Field inventory
+## Field inventory (10 attributes per row)
 
-{md_table(FIELDS_HEADER, FIELDS)}
+{md_table(FIELDS_HEADER, [field_row(f) for f in FIELDS])}
+
+## Chinese field-name lookup
+
+The Chinese label of each field is kept in a separate lookup, not as an eleventh
+dictionary attribute. The full mapping is in sheet "Field name (ZH)" of the XLSX
+and below:
+
+{md_table(LABEL_HEADER, [(f[0], f[1]) for f in FIELDS])}
 
 ## Amount fields (exact annotation)
 
@@ -160,9 +178,12 @@ Derivation (formula only; no actual price value appears in this document):
 
 {md_table(APPROVAL_HEADER, APPROVAL)}
 
-Guardrails: an approver_id is mandatory for `pending`, `approved` and `rejected`;
-a submission that reaches `pending` without an approver is rejected (HTTP 422).
-No status may jump from `pending` to `approved` without an approve action.
+Guardrails: `approved` has exactly two entry paths and they are mutually exclusive
+by source status: (a) from `pending`, an approver_id is mandatory and an approve
+action is required; (b) from `no_approval_needed`, auto-finalization sets
+`approved` with approver_id NULL by design. A submission that reaches `pending`
+without an approver is rejected (HTTP 422). No status may jump from `pending` to
+`approved` without an approve action.
 
 ## Inherited convention columns
 
@@ -211,9 +232,13 @@ There are exactly four approval statuses. Each row states its trigger condition.
 
 ## Transition guards
 
-1. `no_approval_needed` requires exceeds_discount_auth = false and a rule-table hit.
+1. `no_approval_needed` requires only exceeds_discount_auth = false (within the
+   authority granted by price_rule_version); no extra "auto-approve hit" is
+   required, so this status always has a valid destination.
 2. `pending` requires exceeds_discount_auth = true and a submitted quotation.
-3. `approved` requires a non-NULL approver_id and an approve action on a pending quotation.
+3. `approved` has two mutually exclusive paths: (a) from `pending` with a non-NULL
+   approver_id and an approve action; (b) from `no_approval_needed` by
+   auto-finalization, where approver_id stays NULL by design.
 4. `rejected` requires a non-NULL approver_id and a reject action on a pending quotation.
 5. A pending quotation without an approver is rejected (HTTP 422); direct
    `pending -> approved` without an approve action is not permitted.
@@ -268,8 +293,13 @@ def write_xlsx():
     ws.title = "Field dictionary"
     ws.append(FIELDS_HEADER)
     for f in FIELDS:
-        ws.append(list(f))
-    style_sheet(ws, [26, 22, 16, 8, 10, 12, 14, 34, 62, 30, 14])
+        ws.append(list(field_row(f)))
+    style_sheet(ws, [26, 16, 8, 10, 12, 14, 34, 62, 30, 14])
+    ws_zh = wb.create_sheet("Field name (ZH)")
+    ws_zh.append(LABEL_HEADER)
+    for f in FIELDS:
+        ws_zh.append([f[0], f[1]])
+    style_sheet(ws_zh, [30, 26])
     wb.save(ROOT / "QUOTATION_FIELD_DICTIONARY.xlsx")
 
     wb2 = Workbook()
