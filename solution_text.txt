@@ -1,0 +1,81 @@
+Public repo (anonymously retrievable): https://github.com/Michaelyi07/quotation-field-dictionary
+Delivery commit: @HEAD@ (short @HEAD7@), branch main. All files below are tracked and retrievable by the contents API without a token (HTTP 200 verified).
+
+## Deliverables (file inventory)
+
+- QUOTATION_FIELD_DICTIONARY.md / QUOTATION_FIELD_DICTIONARY.xlsx — 26-row field dictionary, 10 attributes per row; xlsx sheet 2 holds the Chinese field-name lookup.
+- NUMBERING_RULE.md / NUMBERING_RULE.xlsx — numbering pattern, regex, uniqueness rule, 3 fictional examples; xlsx sheet 2 is the approval-status table.
+- APPROVAL_STATUS.md — 4 approval statuses with trigger conditions and transition guards.
+- examples/fictional_samples.md — fabricated sample records; amounts shown as rule-derived, no real price.
+- verify_delivery.py — stdlib-only verification of all three acceptance criteria.
+- VERIFICATION.md — raw commands and outputs with environment and versions.
+- README.md — run/test instructions and stub integration points.
+- build_delivery.py — rebuilds the md and xlsx files from one data source.
+
+## Acceptance criteria — verbatim → implementation → verified output
+
+### AC1
+Verbatim: "Specify the numbering rules for quotation numbers and include 3 fictional examples."
+Implementation in NUMBERING_RULE.md and NUMBERING_RULE.xlsx:
+Pattern QT-{yyyyMMdd}-{4-digit sequence}; regex ^QT-\d{8}-\d{4}$; daily sequence resets to 0001 per org_id and is zero-padded to width 4. Uniqueness UNIQUE(org_id, quotation_no) with ON CONFLICT DO NOTHING then retry; overflow past 9999 fails closed.
+Three fictional examples (all match the regex):
+- QT-20261122-0001 — first quotation of the business day for a fictional org
+- QT-20261122-0002 — second quotation of the same business day
+- QT-20261123-0001 — next business day, sequence resets to 0001
+Verified output (real run):
+[PASS] AC1-pattern present
+[PASS] AC1-regex present
+[PASS] AC1-3 examples present :: found=['QT-20261122-0001', 'QT-20261122-0002', 'QT-20261123-0001']
+[PASS] AC1-regex all match
+[PASS] AC1-unique + conflict rule
+[PASS] AC1-xlsx examples == md examples
+
+### AC2
+Verbatim: "All amount-type fields must be annotated with "Calculated by the rule table; do not modify manually.""
+Implementation in QUOTATION_FIELD_DICTIONARY.md and .xlsx: the amount-type fields are standard_unit_price_cents, discounted_amount_cents and total_amount_cents, all BIGINT stored in cents. Each one carries in its validation cell the verbatim English phrase "Calculated by the rule table; do not modify manually." together with the Chinese phrasing 由规则表计算，不可手改. Derivations are formula-only: discounted_amount_cents = ROUND(standard_unit_price_cents * lease_term_months * (1 - discount_rate)); total_amount_cents = discounted_amount_cents * space_unit_count. No actual price value appears in any deliverable.
+Verified output (real run):
+[PASS] AC2-3 amount fields in xlsx :: found=['discounted_amount_cents', 'standard_unit_price_cents', 'total_amount_cents']
+[PASS] AC2-all amount fields BIGINT
+[PASS] AC2-en phrase on every amount field (xlsx)
+[PASS] AC2-zh phrase on every amount field (xlsx)
+[PASS] AC2-en phrase in dictionary md
+[PASS] AC2-zh phrase in dictionary md
+[PASS] AC2-annotation coverage = 100% :: missing=[]
+
+### AC3
+Verbatim: "There are 4 approval statuses; specify the trigger conditions for each status."
+Implementation in APPROVAL_STATUS.md and NUMBERING_RULE.xlsx sheet 2; statuses also enumerated in the dictionary:
+- no_approval_needed / 无需审批 — trigger: exceeds_discount_auth = false within the authority granted by price_rule_version.
+- pending / 待审批 — trigger: exceeds_discount_auth = true and the quotation is submitted for approval.
+- approved / 已通过 — trigger: either an approve action by a non-null approver on a pending quotation, or auto-finalization from no_approval_needed where approver_id stays NULL by design.
+- rejected / 已驳回 — trigger: a reject action by a non-null approver on a pending quotation.
+A pending quotation without an approver is rejected (HTTP 422). The two entry paths to approved are mutually exclusive by source status.
+Verified output (real run):
+[PASS] AC3-count distinct = 4 :: codes=['no_approval_needed', 'pending', 'approved', 'rejected']
+[PASS] AC3-exact 4 codes
+[PASS] AC3-all triggers non-empty :: empty=[]
+[PASS] AC3-zh status names in md
+[PASS] AC3-approver guard present
+
+## Cross-format and confidentiality (real run)
+
+[PASS] 10 attributes/row committed :: columns=10
+[PASS] ZH label lookup present :: zh_rows=26
+[PASS] field count md == xlsx :: md=26 xlsx=26
+[PASS] field set md == xlsx :: md_only=set() xlsx_only=set()
+[PASS] inherited 7 columns present
+[PASS] payment enum 月付/季付/年付
+[PASS] no real price value in dictionary
+[PASS] fictional samples use stub ids
+[PASS] no client name in deliverables
+ALL CHECKS PASSED (27/27)
+
+## Verification record
+
+Environment measured at run time: Windows (win32), Python 3.13.14. verify_delivery.py uses only the Python standard library (zipfile and xml.etree read the XLSX files); no third-party package is needed to verify. Rebuild-only dependency openpyxl 3.1.5 in an isolated environment.
+
+Command actually run from the repository root:
+python verify_delivery.py
+Exit code: 0. The full unabridged output is in VERIFICATION.md; the AC-specific lines are quoted above and match the real run.
+
+Scope coverage: quotation_no with numbering rule; linked_opportunity_id, enterprise_id, membership_tier, space_unit_count, lease_term_months, standard_unit_price_cents, discount_rate, discounted_amount_cents, payment_method, price_rule_version, exceeds_discount_auth, approval_status, approver_id, valid_from, valid_until, generated_by, generated_at; inherited id, org_id, site_id, created_at, created_by, updated_at, deleted_at (soft delete). Total 26 rows. All amounts in cents; no real price, no client name, no personal data. Integration points for opportunity, enterprise, tier, pricing, numbering and workflow are documented as stubs in README.md.
